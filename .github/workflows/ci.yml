@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      # Install backend dependencies so lint/tests execute in a reproducible CI environment.
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      # Install frontend dependencies before the lint/build stages.
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      # Static analysis catches common JavaScript/TypeScript mistakes before tests run.
+      - name: Lint server
+        working-directory: server
+        run: npm run lint
+
+      - name: Lint client
+        working-directory: client
+        run: npm run lint
+
+      # Jest validates business logic and API behaviour.
+      - name: Test server
+        working-directory: server
+        env:
+          MONGO_URI: mongodb://127.0.0.1:27017/cinema_ci
+          JWT_SECRET: ci-test-secret
+        run: npm test -- --runInBand
+
+      - name: Test client
+        working-directory: client
+        run: npm test -- --runInBand
+
+      # Production build proves that the React application can be compiled successfully.
+      - name: Build client
+        working-directory: client
+        run: npm run build
+
+      # Optional container validation; this checks the Dockerfiles/configuration.
+      - name: Build Docker images
+        run: docker compose build

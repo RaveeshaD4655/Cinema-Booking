@@ -1,0 +1,29 @@
+import { useEffect, useMemo, useState } from 'react';
+import { api } from '../services/api';
+import { Link } from 'react-router-dom';
+
+export default function Movies() {
+  const [movies,setMovies]=useState<any[]>([]);
+  const [query,setQuery]=useState('');
+  const [genre,setGenre]=useState('All genres');
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState(false);
+  useEffect(()=>{api.get('/movies').then(r=>setMovies(r.data)).catch(()=>setError(true)).finally(()=>setLoading(false))},[]);
+  const genres=['All genres',...Array.from(new Set(movies.map(movie=>movie.genre).filter(Boolean)))];
+    const comingSoon = movies.filter(movie => movie.releaseDate && new Date(movie.releaseDate) > new Date());
+    const visibleMovies=useMemo(()=>movies.filter(movie=>(movie.title||'').toLowerCase().includes(query.toLowerCase())&&(genre==='All genres'||movie.genre===genre)),[movies,query,genre]);
+    const demoMovies = [{ _id: 'demo-1', title: 'The Last Light', genre: 'Drama', duration: 124, ageRating: '12A', description: 'A quiet lighthouse keeper faces one final night that changes everything.', demo: true }, { _id: 'demo-2', title: 'Neon Horizon', genre: 'Sci-Fi', duration: 108, ageRating: '15', description: 'Two strangers race across a glowing future city to find a way home.', demo: true }, { _id: 'demo-3', title: 'The Sunday Club', genre: 'Comedy', duration: 96, ageRating: 'PG', description: 'The best plans are never planned.', demo: true }, { _id: 'demo-4', title: 'After Midnight', genre: 'Thriller', duration: 116, ageRating: '15', description: 'When the city sleeps, a hidden story begins.', demo: true }];
+    const catalogueMovies = !loading && !error && !visibleMovies.length && !query ? demoMovies : visibleMovies;
+  return <main className="home-page">
+    <section className="hero"><div className="hero-copy"><p className="eyebrow">YOUR NEXT GREAT ESCAPE</p><h1>Stories worth<br/><em>staying for.</em></h1><p className="hero-text">Find your seat, settle in, and let the big screen do the rest. Discover what is playing at your cinema tonight.</p><a className="button button-light" href="#now-showing">Explore films <span>↓</span></a></div><div className="hero-art" aria-hidden="true"><div className="reel reel-one">✦</div><div className="reel reel-two">✦</div><div className="ticket-shape"><span>ADMIT ONE</span><strong>CURTAIN.</strong></div></div></section>
+      <section className="quick-stats"><div><strong>{movies.length || '—'}</strong><span>films playing</span></div><div><strong>LIVE</strong><span>seat availability</span></div><div><strong>24/7</strong><span>online booking</span></div></section><section className="booking-steps"><div><span className="step-number">01</span><strong>Choose a film</strong><small>Browse what is playing</small></div><div><span className="step-number">02</span><strong>Pick your seats</strong><small>See live availability</small></div><div><span className="step-number">03</span><strong>Enjoy the show</strong><small>Book in a few clicks</small></div></section>
+    <section id="now-showing" className="catalogue"><div className="section-heading"><div><p className="eyebrow">ON THE BIG SCREEN</p><h2>Now showing</h2></div><p className="section-note">Choose a film and find your perfect showtime.</p></div>
+      <div className="catalogue-tools"><label className="search-box"><span>⌕</span><input aria-label="Search films" placeholder="Search for movies" value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label="Filter by genre" value={genre} onChange={e=>setGenre(e.target.value)}>{genres.map(item=><option key={item}>{item}</option>)}</select></div>
+      {loading&&<div className="empty-state"><h3>Checking the marquee...</h3><p>Loading today's films and showtimes.</p></div>}
+      {!loading&&error&&<div className="empty-state error-state"><h3>Our ticket booth is offline</h3><p>Start the backend server, then refresh this page to load the live movie catalogue.</p><Link className="button" to="/login">Staff login</Link></div>}
+      {!loading&&!error&&!visibleMovies.length&&query&&<div className="empty-state"><h3>No films match that search</h3><p>Try another title or clear the genre filter.</p></div>}
+      <div className="movie-grid">{catalogueMovies.map((m,index)=><article className="movie-card" key={m._id}><div className={`poster poster-${index%4}`}>{m.posterUrl?<img src={m.posterUrl} alt={m.title}/>:<><span className="poster-kicker">{m.demo?'CURTAIN. PICK':'NOW PLAYING'}</span><strong>{m.title}</strong><small>{m.genre||'FEATURE PRESENTATION'}</small></>}</div><div className="movie-info"><div><h3>{m.title}</h3><p className="meta">{m.genre||'Film'} <span>•</span> {m.duration||'—'} min <span>•</span> {m.ageRating||'NR'}</p></div><p className="description">{m.description||'A feature presentation awaits.'}</p>{m.demo?<span className="text-link demo-link">Demo listing · seed catalogue to book</span>:<Link className="text-link" to={`/movies/${m._id}`}>View showtimes <span>→</span></Link>}</div></article>)}</div>
+    </section>
+    <section id="coming-soon" className="coming-section"><div className="section-heading"><div><p className="eyebrow">MARK YOUR CALENDAR</p><h2>Coming soon</h2></div><p className="section-note">The next stories are already on their way.</p></div>{comingSoon.length?<div className="movie-grid">{comingSoon.map((movie,index)=><article className="movie-card" key={movie._id}><div className={`poster poster-${(index+2)%4}`}><strong>{movie.title}</strong><small>ARRIVING {new Date(movie.releaseDate).toLocaleDateString()}</small></div><div className="movie-info"><h3>{movie.title}</h3><p className="meta">{movie.genre} <span>•</span> {movie.duration} min</p></div></article>)}</div>:<div className="coming-placeholder"><span className="eyebrow">COMING SOON</span><h3>New stories are being lined up.</h3><p>Check back soon for our next feature announcements.</p></div>}</section>
+  </main>;
+}

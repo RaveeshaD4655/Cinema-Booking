@@ -1,0 +1,30 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+
+  server:
+    build: ./server
+    environment:
+      PORT: 5000
+      MONGO_URI: mongodb://mongo:27017/cinema_booking
+      JWT_SECRET: coursework-development-secret-change-me
+      JWT_EXPIRES_IN: 2h
+      CLIENT_URL: http://localhost:8080
+      HOLD_TTL_MS: 120000
+    depends_on:
+      - mongo
+    ports:
+      - "5000:5000"
+
+  client:
+    build: ./client
+    depends_on:
+      - server
+    ports:
+      - "8080:80"
+
+volumes:
+  mongo_data:
