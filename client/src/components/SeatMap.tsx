@@ -61,15 +61,19 @@ export function SeatMap({ showtimeId, rows = 8, columns = 10, userId, basePrice 
     return basePrice;
   }
 
+  function belongsToCurrentUser(seat?: Seat) {
+    return Boolean(seat?.userId && String(seat.userId) === String(userId));
+  }
+
   async function toggleSeat(seatNumber: string, rowChar: string) {
     setErrorMsg(null);
     setSuccessMsg(null);
     const current = seats[seatNumber];
     
     // Cannot select booked seats or held seats by another user
-    if (current?.status === 'booked' || (current?.status === 'held' && current.userId !== userId)) return;
+    if (current?.status === 'booked' || (current?.status === 'held' && !belongsToCurrentUser(current))) return;
 
-    if (current?.status === 'held' && current.userId === userId) {
+    if (current?.status === 'held' && belongsToCurrentUser(current)) {
       try {
         const { data } = await api.post(`/bookings/${showtimeId}/release`, { seatNumber });
         socket.emit('seat:released', { showtimeId, seatNumber });
@@ -94,7 +98,7 @@ export function SeatMap({ showtimeId, rows = 8, columns = 10, userId, basePrice 
   async function confirmAllSelected(): Promise<boolean> {
     setErrorMsg(null);
     setSuccessMsg(null);
-    const myHeld = Object.values(seats).filter(s => s.status === 'held' && s.userId === userId);
+    const myHeld = Object.values(seats).filter(s => s.status === 'held' && belongsToCurrentUser(s));
     if (myHeld.length === 0) {
       setErrorMsg('Your seat hold has expired. Please select your seats again.');
       return false;
@@ -122,7 +126,7 @@ export function SeatMap({ showtimeId, rows = 8, columns = 10, userId, basePrice 
     if (confirmed) setPaymentOpen(false);
   }
 
-  const selectedSeats = Object.values(seats).filter(s => s.status === 'held' && s.userId === userId);
+  const selectedSeats = Object.values(seats).filter(s => s.status === 'held' && belongsToCurrentUser(s));
   const totalPrice = selectedSeats.reduce((sum, s) => sum + s.price, 0);
 
   if (loading) return <div className="empty-state">Loading seating layout...</div>;
@@ -170,7 +174,7 @@ export function SeatMap({ showtimeId, rows = 8, columns = 10, userId, basePrice 
           const id = `${rowChar}${colNum}`;
           const seat = seats[id];
           const status = seat?.status || 'available';
-          const isSelected = status === 'held' && seat?.userId === userId;
+          const isSelected = status === 'held' && belongsToCurrentUser(seat);
           const tier = getSeatTier(rowChar);
           const price = seat?.price || getSeatPrice(rowChar);
 
@@ -180,7 +184,7 @@ export function SeatMap({ showtimeId, rows = 8, columns = 10, userId, basePrice 
               aria-label={id}
               title={`${id} (${tier.toUpperCase()}) — Rs. ${price}`}
               className={`seat seat-${tier} ${status} ${isSelected ? 'selected' : ''}`}
-              disabled={status === 'booked' || (status === 'held' && seat?.userId !== userId)}
+              disabled={status === 'booked' || (status === 'held' && !belongsToCurrentUser(seat))}
               onClick={() => toggleSeat(id, rowChar)}
             >
               <span className="seat-id">{id}</span>

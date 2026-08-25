@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { api } from '../services/api';
 
 type User = { id: string; name: string; email: string; role: 'customer' | 'admin' };
@@ -8,6 +8,12 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(() => JSON.parse(localStorage.getItem('user') || 'null'));
+
+  useEffect(() => {
+    const expireSession = () => setUser(null);
+    window.addEventListener('auth:expired', expireSession);
+    return () => window.removeEventListener('auth:expired', expireSession);
+  }, []);
 
   async function login(email: string, password: string) {
     const { data } = await api.post('/auth/login', { email, password });
